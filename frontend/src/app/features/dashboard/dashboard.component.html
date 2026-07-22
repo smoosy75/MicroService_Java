@@ -1,0 +1,47 @@
+<p-toast />
+<p-confirmDialog />
+
+<div class="topbar">
+  <div class="topbar__title">
+    <i class="pi pi-shield"></i>
+    <span>Sentinel — Alertes</span>
+  </div>
+  <div class="topbar__user">
+    <span>{{ userService.currentUser?.username }} · {{ userService.currentUser?.role }}</span>
+    <button pButton type="button" icon="pi pi-sign-out" class="p-button-text" (click)="logout()"></button>
+  </div>
+</div>
+
+<div class="dashboard">
+  <p-table [value]="alerts" [loading]="loading" [paginator]="true" [rows]="10" dataKey="playerId">
+    <ng-template pTemplate="header">
+      <tr>
+        <th>Niveau</th>
+        <th>Joueur</th>
+        <th>Message</th>
+        <th>Détectée le</th>
+        @if (userService.hasRole('MODERATOR')) {
+          <th></th>
+        }
+      </tr>
+    </ng-template>
+    <ng-template pTemplate="body" let-alert>
+      <tr>
+        <td><p-tag [value]="alert.level" [severity]="severityFor(alert.level)" /></td>
+        <td>{{ alert.playerName }}</td>
+        <td>{{ alert.message }}</td>
+        <td>{{ alert.date | date: 'dd/MM/yyyy HH:mm' }}</td>
+        @if (userService.hasRole('MODERATOR')) {
+          <td>
+            <button pButton type="button" label="Bannir" icon="pi pi-ban" class="p-button-danger p-button-sm" (click)="confirmBan(alert)"></button>
+          </td>
+        }
+      </tr>
+    </ng-template>
+    <ng-template pTemplate="emptymessage">
+      <tr>
+        <td [attr.colspan]="userService.hasRole('MODERATOR') ? 5 : 4">Aucune alerte critique pour le moment.</td>
+      </tr>
+    </ng-template>
+  </p-table>
+</div>

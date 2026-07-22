@@ -25,8 +25,13 @@ public class Alert {
         this.detectedAt = LocalDateTime.now();
     }
 
-    // Getters et SettersÒ
+    // Getters et Setters...
+    public Long getId() { return id; }
+    public String getLevel() { return level; }
     public void setLevel(String level) { this.level = level; }
+    public String getMessage() { return message; }
     public void setMessage(String message) { this.message = message; }
+    public String getRelatedPlayerId() { return relatedPlayerId; }
     public void setRelatedPlayerId(String id) { this.relatedPlayerId = id; }
+    public LocalDateTime getDetectedAt() { return detectedAt; }
 }

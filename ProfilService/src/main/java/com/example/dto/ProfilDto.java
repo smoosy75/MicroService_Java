@@ -4,6 +4,8 @@ public class ProfilDto {
 
     private Long id;
     private String name;
+    private String password; // Utilisé uniquement à la création — jamais renvoyé dans les réponses
+    private String role;
 
     public ProfilDto() {
     }
@@ -22,6 +24,22 @@ public class ProfilDto {
 
     public void setName(String name) {
         this.name = name;
+    }
+
+    public String getPassword() {
+        return password;
+    }
+
+    public void setPassword(String password) {
+        this.password = password;
+    }
+
+    public String getRole() {
+        return role;
+    }
+
+    public void setRole(String role) {
+        this.role = role;
     }
 }
 

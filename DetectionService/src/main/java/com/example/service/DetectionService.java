@@ -6,8 +6,13 @@ import com.example.dao.AlertDao;
 import com.example.dto.GameLogDto; // On réutilise le DTO d'ingestion
 import com.example.entity.Alert;
 
+import java.util.HashMap;
+import java.util.Map;
+
 @Service
 public class DetectionService {
+
+    private static final int KNIFE_MAX_RANGE_METERS = 5;
 
     private final AlertDao alertDao;
 
@@ -17,18 +22,19 @@ public class DetectionService {
 
     @Transactional
     public void analyzeLog(GameLogDto log) {
-        
-        // --- REGLE 1 : CHECK WEAPON RANGE ---
-        // Le log contient des métadonnées JSON (ex: "weapon:KNIFE,distance:50")
-        // Pour faire simple ici, on suppose qu'on a extrait les valeurs
-        
-        String weapon = extractValueFromMetadata(log.getMetadata(), "weapon");
-        int distance = Integer.parseInt(extractValueFromMetadata(log.getMetadata(), "distance"));
+        Map<String, String> metadata = parseMetadata(log.getMetadata());
 
-        if ("KNIFE".equals(weapon) && distance > 5) {
+        // --- REGLE 1 : CHECK WEAPON RANGE ---
+        // Le format des métadonnées est "weapon:RIFLE,distance:25" (paires clé:valeur séparées par des virgules)
+        String weapon = metadata.get("weapon");
+        Integer distance = parseIntSafely(metadata.get("distance"));
+
+        if ("KNIFE".equals(weapon) && distance != null && distance > KNIFE_MAX_RANGE_METERS) {
             createAlert(log.getPlayerId(), "CRITICAL", "Attaque au couteau impossible (Distance: " + distance + "m)");
         }
-        
+
+        // --- REGLE 2 : CHECK SPEED (Exemple) ---
+        // Pas de champ "speed" dans les logs actuels — à ajouter côté Ingestion avant d'implémenter cette règle.
     }
 
     private void createAlert(String playerId, String level, String msg) {
@@ -40,11 +46,32 @@ public class DetectionService {
         System.out.println("ALERTE DÉTECTÉE : " + msg);
     }
 
-    // Méthode utilitaire bidon pour l'exemple (à remplacer par un vrai parser JSON)
-    private String extractValueFromMetadata(String meta, String key) {
-        // Simulation : retourne une valeur par défaut pour tester
-        if (key.equals("distance")) return "100"; 
-        if (key.equals("weapon")) return "KNIFE";
-        return "";
+    /**
+     * Parse les métadonnées au format "cle1:valeur1,cle2:valeur2".
+     * Tolérant : ignore les paires malformées plutôt que de planter l'analyse.
+     */
+    private Map<String, String> parseMetadata(String meta) {
+        Map<String, String> result = new HashMap<>();
+        if (meta == null || meta.isBlank()) {
+            return result;
+        }
+        for (String pair : meta.split(",")) {
+            String[] parts = pair.split(":", 2);
+            if (parts.length == 2) {
+                result.put(parts[0].trim(), parts[1].trim());
+            }
+        }
+        return result;
+    }
+
+    private Integer parseIntSafely(String value) {
+        if (value == null) {
+            return null;
+        }
+        try {
+            return Integer.parseInt(value.trim());
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 }

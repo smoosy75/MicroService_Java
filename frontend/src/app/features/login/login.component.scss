@@ -1,0 +1,39 @@
+.login-page {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  background: #f4f6f9;
+}
+
+.login-card {
+  width: 24rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-bottom: 1rem;
+
+  label {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #495057;
+  }
+}
+
+.w-full {
+  width: 100%;
+}
+
+.switch-mode {
+  margin-top: 1rem;
+  text-align: center;
+  font-size: 0.85rem;
+
+  a {
+    cursor: pointer;
+    color: #6366f1;
+  }
+}

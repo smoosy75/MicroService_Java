@@ -1,7 +1,7 @@
 version: '3.8'
 
 services:
-  # Zookeeper
+  # Zookeeper (requis pour Kafka)
   zookeeper:
     image: confluentinc/cp-zookeeper:7.5.0
     container_name: zookeeper
@@ -37,7 +37,7 @@ services:
       retries: 5
       start_period: 30s
 
-  # Kafka UI
+  # Kafka UI (Interface web pour visualiser Kafka)
   kafka-ui:
     image: provectuslabs/kafka-ui:latest
     container_name: kafka-ui
@@ -52,7 +52,7 @@ services:
     networks:
       - microservices-network
 
-  # MySQL
+  # MySQL Database
   mysql:
     image: mysql:8.0
     container_name: mysql-db
@@ -102,11 +102,18 @@ services:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/gestion_activite_db?serverTimezone=GMT
       SPRING_DATASOURCE_USERNAME: root
       SPRING_DATASOURCE_PASSWORD: root
+      PROFIL_SERVICE_URL: http://profil-service:8080
+      DETECTION_SERVICE_URL: http://detection-service:8083
+      GAME_SERVER_WEBHOOK_URL: http://host.docker.internal:9999/webhook/ban
     ports:
       - "8081:8081"
     depends_on:
       mysql:
         condition: service_healthy
+      detection-service:
+        condition: service_started
+      profil-service:
+        condition: service_started
     networks:
       - microservices-network
     restart: on-failure
@@ -155,9 +162,49 @@ services:
       - microservices-network
     restart: on-failure
 
+  # Prometheus - Monitoring & Metrics Collection
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus-data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/etc/prometheus/console_libraries'
+      - '--web.console.templates=/etc/prometheus/consoles'
+      - '--web.enable-lifecycle'
+    networks:
+      - microservices-network
+    restart: unless-stopped
+
+  # Grafana - Metrics Visualization
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    ports:
+      - "3001:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning
+    depends_on:
+      - prometheus
+    networks:
+      - microservices-network
+    restart: unless-stopped
+
 networks:
   microservices-network:
     driver: bridge
 
 volumes:
   mysql-data:
+  prometheus-data:
+  grafana-data:

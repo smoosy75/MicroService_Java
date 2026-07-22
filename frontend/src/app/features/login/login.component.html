@@ -1,0 +1,44 @@
+<div class="login-page">
+  <p-card [header]="mode === 'login' ? 'Connexion' : 'Inscription'" styleClass="login-card">
+    <div class="field">
+      <label for="username">Pseudo</label>
+      <input pInputText id="username" [(ngModel)]="username" name="username" autocomplete="username" />
+    </div>
+
+    <div class="field">
+      <label for="password">Mot de passe</label>
+      <p-password
+        id="password"
+        [(ngModel)]="password"
+        name="password"
+        [feedback]="mode === 'signup'"
+        [toggleMask]="true"
+        autocomplete="current-password"
+      />
+    </div>
+
+    @if (mode === 'signup') {
+      <div class="field">
+        <label>Rôle</label>
+        <p-selectButton [options]="roleOptions" [(ngModel)]="role" optionLabel="label" optionValue="value" />
+      </div>
+    }
+
+    <button
+      pButton
+      type="button"
+      [label]="mode === 'login' ? 'Se connecter' : 'Créer le compte'"
+      [loading]="loading"
+      class="w-full"
+      (click)="submit()"
+    ></button>
+
+    <div class="switch-mode">
+      @if (mode === 'login') {
+        <a (click)="mode = 'signup'">Pas de compte ? Inscris-toi</a>
+      } @else {
+        <a (click)="mode = 'login'">Déjà un compte ? Connecte-toi</a>
+      }
+    </div>
+  </p-card>
+</div>

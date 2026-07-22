@@ -2,35 +2,28 @@ package com.example.service;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.client.RestTemplate; // ✅ Import important
 
 import com.example.dao.GameLogDao;
 import com.example.dto.GameLogDto;
+import com.example.kafka.GameLogProducer;
 
 @Service
 public class IngestionService {
 
     private final GameLogDao gameLogDao;
-    private final RestTemplate restTemplate;
+    private final GameLogProducer gameLogProducer;
 
-    public IngestionService(GameLogDao gameLogDao) {
+    public IngestionService(GameLogDao gameLogDao, GameLogProducer gameLogProducer) {
         this.gameLogDao = gameLogDao;
-        this.restTemplate = new RestTemplate();
+        this.gameLogProducer = gameLogProducer;
     }
 
     @Transactional
     public void receiveLog(GameLogDto logDto) {
+        // 1. On sauvegarde le log brut (Archivage)
         gameLogDao.save(logDto);
-        
-        String analyzerUrl = "http://localhost:8083/internal/analysis";
-        
-        try {
-            // POST vers l'autre service
-            restTemplate.postForObject(analyzerUrl, logDto, Void.class);
-            System.out.println(">>> INGESTION : Log transmis à l'Analyzer.");
-        } catch (Exception e) {
-            // Si l'Analyzer est éteint, on ne veut pas faire planter l'Ingestion
-            System.err.println("ERREUR : Impossible de contacter l'Analyzer. " + e.getMessage());
-        }
+
+        // 2. COMMUNICATION : Push Event Kafka (fire & forget) vers l'Analyzer, plutôt qu'un appel REST synchrone
+        gameLogProducer.sendGameLog(logDto);
     }
 }

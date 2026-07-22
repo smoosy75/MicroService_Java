@@ -15,25 +15,36 @@ public class JwtTokenProvider {
     @Value("${jwt.secret}")
     private String secret;
 
-    private static final long VALIDITY = 1000 * 60 * 60;
+    private static final long VALIDITY = 1000 * 60 * 60; // 1 heure
 
+    /**
+     * ✅ Clé JWT HS256 sécurisée (>= 256 bits)
+     */
     private Key getSigningKey() {
         byte[] keyBytes = Decoders.BASE64.decode(secret);
         return Keys.hmacShaKeyFor(keyBytes);
     }
 
-    public String generateToken(String username) {
+    /**
+     * ✅ Génération du token — le rôle est embarqué comme claim pour que chaque
+     * service puisse vérifier les autorisations sans rappeler ProfilService.
+     */
+    public String generateToken(String username, String role) {
         Date now = new Date();
         Date expiryDate = new Date(now.getTime() + VALIDITY);
 
         return Jwts.builder()
                 .setSubject(username)
+                .claim("role", role)
                 .setIssuedAt(now)
                 .setExpiration(expiryDate)
                 .signWith(getSigningKey(), SignatureAlgorithm.HS256)
                 .compact();
     }
 
+    /**
+     * ✅ Validation du token
+     */
     public boolean validateToken(String token) {
         try {
             Jwts.parserBuilder()
@@ -46,6 +57,9 @@ public class JwtTokenProvider {
         }
     }
 
+    /**
+     * ✅ Extraction du username
+     */
     public String getUsername(String token) {
         return Jwts.parserBuilder()
                 .setSigningKey(getSigningKey())
@@ -53,5 +67,17 @@ public class JwtTokenProvider {
                 .parseClaimsJws(token)
                 .getBody()
                 .getSubject();
+    }
+
+    /**
+     * ✅ Extraction du rôle
+     */
+    public String getRole(String token) {
+        return Jwts.parserBuilder()
+                .setSigningKey(getSigningKey())
+                .build()
+                .parseClaimsJws(token)
+                .getBody()
+                .get("role", String.class);
     }
 }
