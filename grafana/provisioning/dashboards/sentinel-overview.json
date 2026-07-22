@@ -3,14 +3,70 @@
   "uid": "sentinel-overview",
   "timezone": "browser",
   "refresh": "5s",
-  "time": { "from": "now-5m", "to": "now" },
+  "time": { "from": "now-15m", "to": "now" },
   "schemaVersion": 39,
   "panels": [
+    {
+      "id": 10,
+      "title": "Alertes détectées par règle (fenêtre visible)",
+      "description": "increase() plutôt que rate() — les alertes sont des événements rares, pas un trafic continu : un rate() retombe à 0 entre deux occurrences et n'a pas de sens ici.",
+      "type": "bargauge",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "sum by (rule) (increase(sentinel_alerts_total[$__range]))",
+          "legendFormat": "{{rule}}",
+          "refId": "A",
+          "instant": true
+        }
+      ],
+      "options": { "displayMode": "gradient", "orientation": "horizontal" },
+      "fieldConfig": { "defaults": { "min": 0, "color": { "mode": "continuous-BlPu" } } }
+    },
+    {
+      "id": 11,
+      "title": "Total alertes / bans",
+      "type": "stat",
+      "gridPos": { "h": 8, "w": 6, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "expr": "sum(sentinel_alerts_total)", "legendFormat": "Alertes", "refId": "A" },
+        { "expr": "sentinel_bans_total", "legendFormat": "Bans", "refId": "B" }
+      ],
+      "options": { "graphMode": "none", "colorMode": "value" }
+    },
+    {
+      "id": 12,
+      "title": "Répartition par niveau (CRITICAL / WARNING)",
+      "type": "piechart",
+      "gridPos": { "h": 8, "w": 6, "x": 18, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "sum by (level) (sentinel_alerts_total)",
+          "legendFormat": "{{level}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "fixed" },
+          "mappings": [
+            { "type": "value", "options": { "CRITICAL": { "color": "red" }, "WARNING": { "color": "orange" } } }
+          ]
+        },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "CRITICAL" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "red" } }] },
+          { "matcher": { "id": "byName", "options": "WARNING" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "orange" } }] }
+        ]
+      }
+    },
     {
       "id": 1,
       "title": "Requêtes / sec par service",
       "type": "timeseries",
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
@@ -24,7 +80,7 @@
       "id": 2,
       "title": "Services up/down",
       "type": "stat",
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
@@ -46,7 +102,7 @@
       "id": 3,
       "title": "Mémoire heap JVM par service",
       "type": "timeseries",
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
@@ -61,7 +117,7 @@
       "id": 4,
       "title": "CPU par service",
       "type": "timeseries",
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
@@ -76,7 +132,7 @@
       "id": 5,
       "title": "Threads actifs par service",
       "type": "timeseries",
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 24 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
@@ -90,7 +146,7 @@
       "id": 6,
       "title": "Latence p95 par endpoint (Ingestion)",
       "type": "timeseries",
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 24 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {

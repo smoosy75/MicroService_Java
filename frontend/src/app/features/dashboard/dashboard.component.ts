@@ -2,6 +2,7 @@ import { Component, OnInit } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
+import { concatMap, from, tap } from 'rxjs';
 
 import { TableModule } from 'primeng/table';
 import { ButtonModule } from 'primeng/button';
@@ -10,13 +11,14 @@ import { ToastModule } from 'primeng/toast';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { CardModule } from 'primeng/card';
 import { InputTextModule } from 'primeng/inputtext';
-import { InputNumberModule } from 'primeng/inputnumber';
 import { SelectModule } from 'primeng/select';
 import { ConfirmationService, MessageService } from 'primeng/api';
 
 import { EnrichedAlert, PilotageApi } from '../../core/pilotage.api';
 import { IngestionApi } from '../../core/ingestion.api';
 import { UserService } from '../../core/user.service';
+
+type Scenario = 'NORMAL' | 'KNIFE_RANGE' | 'SPEED_HACK' | 'WALLBANG' | 'AIMBOT';
 
 @Component({
   selector: 'app-dashboard',
@@ -31,7 +33,6 @@ import { UserService } from '../../core/user.service';
     FormsModule,
     CardModule,
     InputTextModule,
-    InputNumberModule,
     SelectModule,
   ],
   providers: [ConfirmationService],
@@ -44,12 +45,13 @@ export class DashboardComponent implements OnInit {
 
   // formulaire "simuler un log" — démontre le flux Ingestion → Kafka → Detection en direct
   simPlayerId = '1';
-  simWeapon: 'KNIFE' | 'RIFLE' | 'PISTOL' = 'KNIFE';
-  simDistance = 50;
-  weaponOptions = [
-    { label: 'Couteau', value: 'KNIFE' },
-    { label: 'Fusil', value: 'RIFLE' },
-    { label: 'Pistolet', value: 'PISTOL' },
+  simScenario: Scenario = 'KNIFE_RANGE';
+  scenarioOptions: { label: string; value: Scenario }[] = [
+    { label: 'Kill normal (aucune alerte)', value: 'NORMAL' },
+    { label: 'Couteau à distance impossible', value: 'KNIFE_RANGE' },
+    { label: 'Vitesse de déplacement impossible (speed hack)', value: 'SPEED_HACK' },
+    { label: 'Kill sans ligne de vue (wallbang)', value: 'WALLBANG' },
+    { label: 'Ratio de headshots suspect (aimbot — 10 tirs)', value: 'AIMBOT' },
   ];
   sending = false;
 
@@ -79,28 +81,51 @@ export class DashboardComponent implements OnInit {
 
   sendSimulatedLog(): void {
     this.sending = true;
-    this.ingestionApi
-      .sendLog({
-        source: 'demo-frontend',
-        playerId: this.simPlayerId,
-        action: 'KILL',
-        metadata: `weapon:${this.simWeapon},distance:${this.simDistance}`,
-      })
+    const metadataBatch = this.buildMetadataBatch(this.simScenario);
+
+    from(metadataBatch)
+      .pipe(
+        concatMap((metadata) =>
+          this.ingestionApi.sendLog({
+            source: 'demo-frontend',
+            playerId: this.simPlayerId,
+            action: 'KILL',
+            metadata,
+          }),
+        ),
+        tap({
+          error: () => (this.sending = false),
+        }),
+      )
       .subscribe({
-        next: () => {
+        complete: () => {
           this.messageService.add({
             severity: 'info',
-            summary: 'Log envoyé',
+            summary: `${metadataBatch.length} log(s) envoyé(s)`,
             detail: 'Passage par Kafka → Detection en cours, actualisation dans 1.5s...',
           });
-          // Kafka est asynchrone (fire & forget) — laisse le temps à Detection de consommer et publier l'alerte
           setTimeout(() => {
             this.loadAlerts();
             this.sending = false;
           }, 1500);
         },
-        error: () => (this.sending = false),
       });
+  }
+
+  private buildMetadataBatch(scenario: Scenario): string[] {
+    switch (scenario) {
+      case 'NORMAL':
+        return ['weapon:RIFLE,distance:80'];
+      case 'KNIFE_RANGE':
+        return ['weapon:KNIFE,distance:50'];
+      case 'SPEED_HACK':
+        return ['speed:25'];
+      case 'WALLBANG':
+        return ['weapon:RIFLE,distance:80,lineOfSight:false'];
+      case 'AIMBOT':
+        // La règle regarde une fenêtre glissante de 10 tirs — on en envoie 10 d'un coup pour la remplir
+        return Array.from({ length: 10 }, () => 'weapon:RIFLE,distance:80,headshot:true');
+    }
   }
 
   confirmBan(alert: EnrichedAlert): void {

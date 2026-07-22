@@ -13,6 +13,8 @@ import com.example.dto.PlayerProfileDto;
 import com.example.dto.RemoteAlertDto;
 import com.example.entity.Sanction;
 
+import io.micrometer.core.instrument.MeterRegistry;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -22,6 +24,7 @@ public class PilotageService {
 
     private final PilotageDao pilotageDao;
     private final RestTemplate restTemplate;
+    private final MeterRegistry meterRegistry;
 
     @Value("${profil.service.url}")
     private String profilServiceUrl;
@@ -32,8 +35,9 @@ public class PilotageService {
     @Value("${game.server.webhook.url}")
     private String gameServerWebhookUrl;
 
-    public PilotageService(PilotageDao pilotageDao) {
+    public PilotageService(PilotageDao pilotageDao, MeterRegistry meterRegistry) {
         this.pilotageDao = pilotageDao;
+        this.meterRegistry = meterRegistry;
         this.restTemplate = new RestTemplate(); // Pour appeler les autres services (Detection, Profil, Jeu)
     }
 
@@ -97,6 +101,7 @@ public class PilotageService {
         sanction.setAdminUser(request.getAdminUsername());
 
         pilotageDao.saveSanction(sanction);
+        meterRegistry.counter("sentinel_bans_total").increment();
 
         // 2. Appel Webhook vers le serveur de jeu — le ban reste valide (étape 1) même si ce best-effort échoue
         try {
