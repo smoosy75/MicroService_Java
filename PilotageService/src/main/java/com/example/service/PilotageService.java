@@ -3,6 +3,7 @@ package com.example.service;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestTemplate;
 
 import com.example.dao.PilotageDao;
@@ -68,13 +69,11 @@ public class PilotageService {
                 String profilUrl = profilServiceUrl + "/internal/profils/" + pId;
                 try {
                     PlayerProfileDto profile = restTemplate.getForObject(profilUrl, PlayerProfileDto.class);
-                    if (profile != null) {
-                        dto.setPlayerName(profile.getName());
-                    } else {
-                        dto.setPlayerName("Inconnu");
-                    }
+                    dto.setPlayerName(profile != null ? profile.getName() : "Inconnu");
+                } catch (HttpClientErrorException.NotFound e) {
+                    dto.setPlayerName("Joueur inconnu (id " + pId + ")");
                 } catch (Exception e) {
-                    dto.setPlayerName("Service Profil Inaccessible");
+                    dto.setPlayerName("Service Profil injoignable");
                 }
 
             } catch (NumberFormatException e) {
