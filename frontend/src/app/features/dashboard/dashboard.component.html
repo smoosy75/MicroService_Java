@@ -13,6 +13,25 @@
 </div>
 
 <div class="dashboard">
+  <p-card header="Simuler un log de jeu" styleClass="sim-card">
+    <p class="sim-hint">Envoie un log via Ingestion → Kafka → Detection. Une attaque au couteau à plus de 5m déclenche une alerte CRITICAL.</p>
+    <div class="sim-form">
+      <div class="field">
+        <label>Player ID</label>
+        <input pInputText [(ngModel)]="simPlayerId" name="simPlayerId" />
+      </div>
+      <div class="field">
+        <label>Arme</label>
+        <p-select [options]="weaponOptions" [(ngModel)]="simWeapon" optionLabel="label" optionValue="value" name="simWeapon" />
+      </div>
+      <div class="field">
+        <label>Distance (m)</label>
+        <p-inputNumber [(ngModel)]="simDistance" name="simDistance" [min]="0" [max]="500" />
+      </div>
+      <button pButton type="button" label="Envoyer le log" icon="pi pi-send" [loading]="sending" (click)="sendSimulatedLog()"></button>
+    </div>
+  </p-card>
+
   <p-table [value]="alerts" [loading]="loading" [paginator]="true" [rows]="10" dataKey="playerId">
     <ng-template pTemplate="header">
       <tr>
