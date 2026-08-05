@@ -2,7 +2,7 @@ import { Component, OnInit } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { concatMap, from, tap } from 'rxjs';
+import { concatMap, finalize, from, tap } from 'rxjs';
 
 import { TableModule } from 'primeng/table';
 import { ButtonModule } from 'primeng/button';
@@ -14,7 +14,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { ConfirmationService, MessageService } from 'primeng/api';
 
-import { EnrichedAlert, PilotageApi } from '../../core/pilotage.api';
+import { BanRequest, EnrichedAlert, PilotageApi } from '../../core/pilotage.api';
 import { IngestionApi } from '../../core/ingestion.api';
 import { UserService } from '../../core/user.service';
 
@@ -70,13 +70,19 @@ export class DashboardComponent implements OnInit {
 
   loadAlerts(): void {
     this.loading = true;
-    this.pilotageApi.getAlerts().subscribe({
-      next: (alerts) => {
-        this.alerts = alerts;
-        this.loading = false;
-      },
-      error: () => (this.loading = false),
-    });
+    this.pilotageApi
+      .getAlerts()
+      .pipe(finalize(() => (this.loading = false)))
+      .subscribe({
+        next: (alerts) => (this.alerts = alerts),
+        error: () => {
+          this.messageService.add({
+            severity: 'error',
+            summary: 'Erreur',
+            detail: 'Impossible de charger les alertes',
+          });
+        },
+      });
   }
 
   sendSimulatedLog(): void {
@@ -112,6 +118,10 @@ export class DashboardComponent implements OnInit {
       });
   }
 
+  // Les seuils métier ci-dessous (ex. fenêtre de 10 tirs pour AIMBOT) sont dupliqués depuis
+  // DetectionService.java (voir HEADSHOT_WINDOW_SIZE et les autres constantes de règles). Pas de
+  // synchronisation automatique — si ces valeurs changent côté DetectionService, penser à les
+  // reporter ici pour que la démo reste cohérente avec le comportement réel de détection.
   private buildMetadataBatch(scenario: Scenario): string[] {
     switch (scenario) {
       case 'NORMAL':
@@ -129,7 +139,7 @@ export class DashboardComponent implements OnInit {
   }
 
   confirmBan(alert: EnrichedAlert): void {
-    if (!alert.playerId) return;
+    if (alert.playerId === null || alert.playerId === undefined) return;
 
     this.confirmationService.confirm({
       message: `Bannir ${alert.playerName} ? Motif : ${alert.message}`,
@@ -142,10 +152,20 @@ export class DashboardComponent implements OnInit {
   }
 
   private ban(alert: EnrichedAlert): void {
+    if (alert.playerId === null || alert.playerId === undefined) return;
+
     const admin = this.userService.currentUser?.username ?? 'unknown';
-    this.pilotageApi.banPlayer(alert.playerId!, alert.message, admin).subscribe({
+    const request: BanRequest = { playerId: alert.playerId, reason: alert.message, adminUsername: admin };
+    this.pilotageApi.banPlayer(request).subscribe({
       next: () => {
         this.messageService.add({ severity: 'success', summary: 'Banni', detail: `${alert.playerName} a été banni` });
+      },
+      error: () => {
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Erreur',
+          detail: `Impossible de bannir ${alert.playerName}`,
+        });
       },
     });
   }

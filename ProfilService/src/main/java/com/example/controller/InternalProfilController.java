@@ -9,7 +9,8 @@ import org.springframework.web.bind.annotation.RestController;
 import com.example.dto.ProfilDto;
 import com.example.service.ProfilService;
 
-// Appelé par PilotageService pour enrichir les alertes — même pattern que /internal sur DetectionService
+// Appelé par PilotageService pour enrichir les alertes — même pattern que /internal sur DetectionService.
+// Protégé par InternalApiKeyFilter (header X-Internal-Api-Key), pas par JWT utilisateur.
 @RestController
 @RequestMapping("/internal/profils")
 public class InternalProfilController {
@@ -22,7 +23,6 @@ public class InternalProfilController {
 
     @GetMapping("/{id}")
     public ResponseEntity<ProfilDto> getById(@PathVariable Long id) {
-        ProfilDto profil = profilService.getProfil(id);
-        return profil != null ? ResponseEntity.ok(profil) : ResponseEntity.notFound().build();
+        return ResponseEntity.of(profilService.getProfil(id));
     }
 }

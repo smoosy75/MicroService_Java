@@ -1,10 +1,20 @@
 package com.example.dto;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+
 public class GameLogDto {
 
+    @NotBlank
     private String source;
+
+    @NotBlank
     private String playerId;
+
+    @NotBlank
     private String action;
+
+    @Size(max = 1000)
     private String metadata;
 
     public GameLogDto() {}

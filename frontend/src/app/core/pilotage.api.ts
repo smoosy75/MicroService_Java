@@ -12,6 +12,13 @@ export interface EnrichedAlert {
   playerName: string;
 }
 
+// Matche BanRequestDto côté PilotageService (id/name retirés — champs morts)
+export interface BanRequest {
+  playerId: number;
+  reason: string;
+  adminUsername: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class PilotageApi {
   constructor(private readonly http: HttpClient) {}
@@ -20,11 +27,7 @@ export class PilotageApi {
     return this.http.get<EnrichedAlert[]>(`${PILOTAGE_API}/api/pilotage/alerts`);
   }
 
-  banPlayer(playerId: number, reason: string, adminUsername: string): Observable<{ status: string }> {
-    return this.http.post<{ status: string }>(`${PILOTAGE_API}/api/pilotage/ban`, {
-      playerId: String(playerId),
-      reason,
-      adminUsername,
-    });
+  banPlayer(request: BanRequest): Observable<{ status: string }> {
+    return this.http.post<{ status: string }>(`${PILOTAGE_API}/api/pilotage/ban`, request);
   }
 }

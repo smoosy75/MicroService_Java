@@ -22,9 +22,11 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtFilter;
+    private final InternalApiKeyFilter internalApiKeyFilter;
 
-    public SecurityConfig(JwtAuthenticationFilter jwtFilter) {
+    public SecurityConfig(JwtAuthenticationFilter jwtFilter, InternalApiKeyFilter internalApiKeyFilter) {
         this.jwtFilter = jwtFilter;
+        this.internalApiKeyFilter = internalApiKeyFilter;
     }
 
     @Bean
@@ -40,11 +42,13 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll() // préflight CORS
                 .requestMatchers("/auth/**").permitAll()
                 .requestMatchers("/actuator/**").permitAll()
-                .requestMatchers("/internal/**").permitAll()
+                .requestMatchers("/internal/**").authenticated() // protégé par InternalApiKeyFilter (clé API, pas JWT)
                 .requestMatchers(HttpMethod.POST, "/api/profils").permitAll() // inscription — pas encore de token à ce stade
+                .requestMatchers(HttpMethod.PATCH, "/api/profils/*/role").hasRole("ADMIN")
                 .requestMatchers("/api/profils/**").authenticated()
                 .anyRequest().authenticated()
             )
+            .addFilterBefore(internalApiKeyFilter, UsernamePasswordAuthenticationFilter.class)
             .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();

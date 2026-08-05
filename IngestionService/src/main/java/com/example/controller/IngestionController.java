@@ -4,6 +4,7 @@ import org.springframework.web.bind.annotation.*;
 import com.example.dto.GameLogDto;
 import com.example.service.IngestionService;
 
+import jakarta.validation.Valid;
 import java.util.Map;
 
 @RestController
@@ -17,7 +18,7 @@ public class IngestionController {
     }
 
     @PostMapping
-    public Map<String, String> ingestLog(@RequestBody GameLogDto logDto) {
+    public Map<String, String> ingestLog(@Valid @RequestBody GameLogDto logDto) {
         ingestionService.receiveLog(logDto);
         return Map.of("status", "RECEIVED");
     }

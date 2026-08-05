@@ -1,11 +1,12 @@
 package com.example.service;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.client.HttpClientErrorException;
-import org.springframework.web.client.RestTemplate;
 
+import com.example.client.DetectionServiceClient;
+import com.example.client.GameServerWebhookClient;
+import com.example.client.ProfilServiceClient;
+import com.example.client.ProfilServiceUnavailableException;
 import com.example.dao.PilotageDao;
 import com.example.dto.BanRequestDto;
 import com.example.dto.EnrichedAlertDto;
@@ -17,28 +18,28 @@ import io.micrometer.core.instrument.MeterRegistry;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
+import java.util.Optional;
 
 @Service
 public class PilotageService {
 
     private final PilotageDao pilotageDao;
-    private final RestTemplate restTemplate;
     private final MeterRegistry meterRegistry;
+    private final DetectionServiceClient detectionServiceClient;
+    private final ProfilServiceClient profilServiceClient;
+    private final GameServerWebhookClient gameServerWebhookClient;
 
-    @Value("${profil.service.url}")
-    private String profilServiceUrl;
-
-    @Value("${detection.service.url}")
-    private String detectionServiceUrl;
-
-    @Value("${game.server.webhook.url}")
-    private String gameServerWebhookUrl;
-
-    public PilotageService(PilotageDao pilotageDao, MeterRegistry meterRegistry) {
+    public PilotageService(
+            PilotageDao pilotageDao,
+            MeterRegistry meterRegistry,
+            DetectionServiceClient detectionServiceClient,
+            ProfilServiceClient profilServiceClient,
+            GameServerWebhookClient gameServerWebhookClient) {
         this.pilotageDao = pilotageDao;
         this.meterRegistry = meterRegistry;
-        this.restTemplate = new RestTemplate(); // Pour appeler les autres services (Detection, Profil, Jeu)
+        this.detectionServiceClient = detectionServiceClient;
+        this.profilServiceClient = profilServiceClient;
+        this.gameServerWebhookClient = gameServerWebhookClient;
     }
 
     /**
@@ -46,15 +47,7 @@ public class PilotageService {
      * et va chercher les pseudos dans le service Profil.
      */
     public List<EnrichedAlertDto> getEnrichedAlerts() {
-        List<RemoteAlertDto> rawAlerts;
-        try {
-            RemoteAlertDto[] response = restTemplate.getForObject(
-                detectionServiceUrl + "/internal/alerts", RemoteAlertDto[].class);
-            rawAlerts = response != null ? List.of(response) : List.of();
-        } catch (Exception e) {
-            System.err.println("ERREUR : Service Detection injoignable pour récupérer les alertes. " + e.getMessage());
-            return List.of();
-        }
+        List<RemoteAlertDto> rawAlerts = detectionServiceClient.fetchAlerts();
 
         List<EnrichedAlertDto> result = new ArrayList<>();
 
@@ -69,14 +62,11 @@ public class PilotageService {
                 Long pId = Long.parseLong(alert.getRelatedPlayerId());
                 dto.setPlayerId(pId);
 
-                // --- APPEL EXTERNE VERS SERVICE PROFIL (endpoint interne, pas de JWT à relayer) ---
-                String profilUrl = profilServiceUrl + "/internal/profils/" + pId;
                 try {
-                    PlayerProfileDto profile = restTemplate.getForObject(profilUrl, PlayerProfileDto.class);
-                    dto.setPlayerName(profile != null ? profile.getName() : "Inconnu");
-                } catch (HttpClientErrorException.NotFound e) {
-                    dto.setPlayerName("Joueur inconnu (id " + pId + ")");
-                } catch (Exception e) {
+                    Optional<PlayerProfileDto> profile = profilServiceClient.findProfile(pId);
+                    dto.setPlayerName(profile.map(PlayerProfileDto::getName)
+                            .orElse("Joueur inconnu (id " + pId + ")"));
+                } catch (ProfilServiceUnavailableException e) {
                     dto.setPlayerName("Service Profil injoignable");
                 }
 
@@ -90,11 +80,13 @@ public class PilotageService {
     }
 
     /**
-     * Exécute le bannissement
+     * Sauvegarde la sanction en base (audit). Volontairement séparé de l'appel webhook
+     * ci-dessous : cette méthode transactionnelle ne fait que du travail base de données,
+     * elle ne retient donc jamais une connexion HikariCP pendant un appel réseau.
+     * L'appelant (PilotageController) enchaîne ensuite avec {@link #notifyGameServer}.
      */
     @Transactional
-    public String executeBan(BanRequestDto request) {
-        // 1. Sauvegarde en base (Audit)
+    public void saveSanction(BanRequestDto request) {
         Sanction sanction = new Sanction();
         sanction.setPlayerId(request.getPlayerId());
         sanction.setReason(request.getReason());
@@ -102,19 +94,14 @@ public class PilotageService {
 
         pilotageDao.saveSanction(sanction);
         meterRegistry.counter("sentinel_bans_total").increment();
+    }
 
-        // 2. Appel Webhook vers le serveur de jeu — le ban reste valide (étape 1) même si ce best-effort échoue
-        try {
-            restTemplate.postForObject(
-                gameServerWebhookUrl,
-                Map.of("playerId", request.getPlayerId(), "reason", request.getReason()),
-                Void.class
-            );
-            System.out.println(">>> PILOTAGE : Webhook de ban envoyé pour " + request.getPlayerId());
-        } catch (Exception e) {
-            System.err.println("ERREUR : Webhook de ban injoignable pour " + request.getPlayerId() + " — sanction déjà enregistrée. " + e.getMessage());
-        }
-
-        return "SUCCESS";
+    /**
+     * Notifie le serveur de jeu du ban (best-effort, hors transaction). N'est appelée
+     * qu'après que la sanction a été sauvegardée avec succès ; un échec ici n'annule
+     * jamais la sanction, il est simplement remonté au frontend via {@code webhookNotified}.
+     */
+    public boolean notifyGameServer(BanRequestDto request) {
+        return gameServerWebhookClient.notifyBan(request.getPlayerId(), request.getReason());
     }
 }

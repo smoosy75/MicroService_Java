@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
-const INGESTION_API = 'http://localhost:8082';
+import { INGESTION_API } from './api-config';
 
 export interface GameLog {
   source: string;

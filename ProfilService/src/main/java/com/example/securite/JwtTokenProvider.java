@@ -17,16 +17,13 @@ public class JwtTokenProvider {
 
     private static final long VALIDITY = 1000 * 60 * 60; // 1 heure
 
-    /**
-     * ✅ Clé JWT HS256 sécurisée (>= 256 bits)
-     */
     private Key getSigningKey() {
         byte[] keyBytes = Decoders.BASE64.decode(secret);
         return Keys.hmacShaKeyFor(keyBytes);
     }
 
     /**
-     * ✅ Génération du token — le rôle est embarqué comme claim pour que chaque
+     * Génération du token — le rôle est embarqué comme claim pour que chaque
      * service puisse vérifier les autorisations sans rappeler ProfilService.
      */
     public String generateToken(String username, String role) {
@@ -42,9 +39,6 @@ public class JwtTokenProvider {
                 .compact();
     }
 
-    /**
-     * ✅ Validation du token
-     */
     public boolean validateToken(String token) {
         try {
             Jwts.parserBuilder()
@@ -57,9 +51,6 @@ public class JwtTokenProvider {
         }
     }
 
-    /**
-     * ✅ Extraction du username
-     */
     public String getUsername(String token) {
         return Jwts.parserBuilder()
                 .setSigningKey(getSigningKey())
@@ -69,9 +60,6 @@ public class JwtTokenProvider {
                 .getSubject();
     }
 
-    /**
-     * ✅ Extraction du rôle
-     */
     public String getRole(String token) {
         return Jwts.parserBuilder()
                 .setSigningKey(getSigningKey())

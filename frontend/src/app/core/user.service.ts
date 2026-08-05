@@ -33,8 +33,7 @@ export class UserService {
   }
 
   login(username: string, password: string): Observable<AuthUser> {
-    const params = new URLSearchParams({ username, password }).toString();
-    return this.http.post<{ token: string; role: string }>(`${PROFIL_API}/auth/login?${params}`, {}).pipe(
+    return this.http.post<{ token: string; role: string }>(`${PROFIL_API}/auth/login`, { username, password }).pipe(
       map((res) => {
         const user: AuthUser = { username, role: res.role, token: res.token };
         localStorage.setItem(STORAGE_KEY, JSON.stringify(user));

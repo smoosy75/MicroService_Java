@@ -1,16 +1,20 @@
 package com.example.controller;
 
 import java.util.Map;
+import java.util.Optional;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.example.dto.LoginRequestDto;
 import com.example.entity.Profil;
 import com.example.securite.JwtTokenProvider;
 import com.example.service.ProfilService;
+
+import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/auth")
@@ -25,11 +29,12 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<Map<String, String>> login(@RequestParam String username, @RequestParam String password) {
-        Profil profil = profilService.authenticate(username, password);
-        if (profil == null) {
+    public ResponseEntity<Map<String, String>> login(@Valid @RequestBody LoginRequestDto loginRequest) {
+        Optional<Profil> profilOpt = profilService.authenticate(loginRequest.getUsername(), loginRequest.getPassword());
+        if (profilOpt.isEmpty()) {
             return ResponseEntity.status(401).body(Map.of("error", "Identifiants invalides"));
         }
+        Profil profil = profilOpt.get();
         String token = jwtTokenProvider.generateToken(profil.getName(), profil.getRole());
         return ResponseEntity.ok(Map.of("token", token, "role", profil.getRole()));
     }

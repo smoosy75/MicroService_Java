@@ -11,8 +11,9 @@ public class Alert {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    private String level; // "WARNING" (Suspect) ou "CRITICAL" (Triche avérée)
+    private AlertLevel level; // WARNING (Suspect) ou CRITICAL (Triche avérée)
 
     @Column(nullable = false)
     private String message; // "Tir impossible : Distance > Portée max"
@@ -27,8 +28,8 @@ public class Alert {
 
     // Getters et Setters...
     public Long getId() { return id; }
-    public String getLevel() { return level; }
-    public void setLevel(String level) { this.level = level; }
+    public AlertLevel getLevel() { return level; }
+    public void setLevel(AlertLevel level) { this.level = level; }
     public String getMessage() { return message; }
     public void setMessage(String message) { this.message = message; }
     public String getRelatedPlayerId() { return relatedPlayerId; }
